@@ -85,10 +85,11 @@ const createModelResource = (connectionSecretName?: string) => ({
 
 const renderSubmit = (
   resources: Parameters<typeof useModelDeploymentSubmit>[2] = createModelResource(),
+  formState = mockDeploymentWizardState().state,
 ) =>
   renderHook(() =>
     useModelDeploymentSubmit(
-      mockDeploymentWizardState().state,
+      formState,
       { modelLocationData: { data: undefined } },
       resources,
       { isAllValid: true } as Parameters<typeof useModelDeploymentSubmit>[3],

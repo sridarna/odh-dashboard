@@ -148,6 +148,7 @@ const mockClearSubmitError = jest.fn();
 const mockSwitchToForm = jest.fn();
 const mockSetLastUpdatedSource = jest.fn();
 const mockOnReinitFromYaml = jest.fn();
+const mockOnSave = jest.fn();
 
 const yamlModel = {
   apiVersion: 'serving.kserve.io/v1alpha2',
@@ -177,6 +178,7 @@ const renderForm = () =>
 describe('DeploymentWizardForm', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockOnSave.mockReset();
     mockUseFormYamlResources.mockReturnValue({
       yaml: { yaml: 'kind: LLMInferenceService\nmetadata:\n  name: yaml-model' },
       yamlAtEntry: 'kind: LLMInferenceService\nmetadata:\n  name: entry-model',
@@ -189,7 +191,7 @@ describe('DeploymentWizardForm', () => {
       hasImmutableIdentityError: false,
     });
     mockUseModelDeploymentSubmit.mockReturnValue({
-      onSave: jest.fn(),
+      onSave: mockOnSave,
       onOverwrite: undefined,
       isLoading: false,
       isReady: true,
@@ -221,5 +223,22 @@ describe('DeploymentWizardForm', () => {
     expect(mockOnReinitFromYaml).toHaveBeenCalledWith({ numReplicas: 2 }, yamlModel);
     expect(mockSetLastUpdatedSource).toHaveBeenCalledWith('form');
     expect(mockSwitchToForm).toHaveBeenCalledTimes(1);
+  });
+
+  it('should submit using yaml-derived form data while staying in yaml mode', () => {
+    renderForm();
+
+    expect(mockUseModelDeploymentSubmit).toHaveBeenCalledWith(
+      expect.not.objectContaining({ numReplicas: 2 }),
+      expect.anything(),
+      expect.objectContaining({ model: yamlModel }),
+      expect.anything(),
+      expect.anything(),
+      expect.any(Function),
+      'yaml-edit',
+      expect.objectContaining({ formData: { numReplicas: 2 } }),
+      undefined,
+      [],
+    );
   });
 });

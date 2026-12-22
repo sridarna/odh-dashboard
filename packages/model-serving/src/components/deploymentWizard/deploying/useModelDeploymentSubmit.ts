@@ -19,6 +19,31 @@ import { ModelDeploymentWizardViewMode } from '../ModelDeploymentWizard';
 import { ExternalDataMap, isExternalDataReady } from '../ExternalDataLoader';
 import { useModelDeployedTracking } from '../../../shared/tracking/useModelDeployedTracking';
 
+const MAAS_FIELD_ID = 'maas/save-as-maas-checkbox';
+const MAAS_DEFAULT_GATEWAY = {
+  name: 'maas-default-gateway',
+  namespace: 'openshift-ingress',
+};
+
+const isMaaSGateway = (ref: { name?: string; namespace?: string }): boolean =>
+  ref.name === MAAS_DEFAULT_GATEWAY.name && ref.namespace === MAAS_DEFAULT_GATEWAY.namespace;
+
+const getGatewayRefs = (model: DeploymentAssemblyResources<Deployment>['model']) => {
+  const router = model?.spec?.router;
+
+  if (!router || typeof router !== 'object' || !('gateway' in router)) {
+    return undefined;
+  }
+
+  const { gateway } = router;
+
+  if (!gateway || typeof gateway !== 'object' || !('refs' in gateway)) {
+    return undefined;
+  }
+
+  return Array.isArray(gateway.refs) ? gateway.refs : undefined;
+};
+
 /**
  * Get the onSubmit function to create / update the deployment.
  *
@@ -49,8 +74,25 @@ export const useModelDeploymentSubmit = (
     deployMethodActivationInput,
     resources,
   );
+  const effectiveSubmitState = React.useMemo<WizardFormState>(() => {
+    if (viewMode !== 'yaml-edit') {
+      return formState;
+    }
+
+    const isYamlMaaSDeployment = getGatewayRefs(resources.model)?.some(isMaaSGateway) ?? false;
+
+    if (!isYamlMaaSDeployment) {
+      return formState;
+    }
+
+    return {
+      ...formState,
+      [MAAS_FIELD_ID]: { isChecked: true },
+    };
+  }, [formState, resources.model, viewMode]);
+
   const { fireModelDeployedTracking } = useModelDeployedTracking(
-    formState,
+    effectiveSubmitState,
     initialWizardData,
     deployMethod?.properties.platform,
     !!existingDeployment,
@@ -58,11 +100,12 @@ export const useModelDeploymentSubmit = (
     resources,
   );
   const { applyAllFieldDataFn, applyExtensionsLoaded } = useWizardFieldApply(
-    formState,
+    effectiveSubmitState,
     initialWizardData?.navSourceMetadata,
   );
-  const { runPreDeploy, preDeployExtensionsLoaded } = useWizardFieldPreDeploy(formState);
-  const { runPostDeploy, postDeployExtensionsLoaded } = useWizardFieldPostDeploy(formState);
+  const { runPreDeploy, preDeployExtensionsLoaded } = useWizardFieldPreDeploy(effectiveSubmitState);
+  const { runPostDeploy, postDeployExtensionsLoaded } =
+    useWizardFieldPostDeploy(effectiveSubmitState);
 
   const isReadinessLoading =
     !deployMethodLoaded ||
@@ -131,7 +174,7 @@ export const useModelDeploymentSubmit = (
           viewMode !== 'yaml-edit' || yamlConnectionSecret !== undefined;
 
         await deployModel(
-          formState,
+          effectiveSubmitState,
           externalData,
           secretOps,
           connectionSecretName,
@@ -177,6 +220,7 @@ export const useModelDeploymentSubmit = (
       isReady,
       deployMethod,
       formState,
+      effectiveSubmitState,
       secretOps,
       existingDeployment,
       initialWizardData,

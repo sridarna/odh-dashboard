@@ -166,7 +166,12 @@ const DeploymentWizardForm: React.FC<DeploymentWizardFormProps> = ({
       externalData,
       exitWizardOnSubmit,
       viewMode,
-      wizardFormData.initialData,
+      viewMode === 'yaml-edit' && initialDataFromYaml?.formData
+        ? {
+            ...wizardFormData.initialData,
+            formData: initialDataFromYaml.formData,
+          }
+        : wizardFormData.initialData,
       existingDeployment,
       yamlSubmitErrors,
     );
